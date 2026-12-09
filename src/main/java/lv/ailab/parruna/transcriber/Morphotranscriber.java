@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import lv.semti.morphology.analyzer.Wordform;
+import lv.semti.morphology.attributes.AttributeNames;
 import lv.semti.morphology.lexicon.Paradigm;
 import lv.semti.morphology.lexicon.StemType;
 
@@ -13,8 +14,7 @@ public class Morphotranscriber {
     NotationConverter notations;
 
 
-    public Morphotranscriber() throws IOException
-    {
+    public Morphotranscriber() {
         rules = new ApplyParRunaRules();
         notations = new NotationConverter();
     }

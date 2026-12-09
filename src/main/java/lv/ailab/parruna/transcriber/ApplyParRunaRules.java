@@ -1,7 +1,9 @@
 package lv.ailab.parruna.transcriber;
 
+import lv.semti.morphology.analyzer.Mijas;
 import lv.semti.morphology.analyzer.Wordform;
 import lv.semti.morphology.attributes.AttributeNames;
+import lv.semti.morphology.lexicon.Ending;
 import lv.semti.morphology.lexicon.StemType;
 
 import java.io.IOException;
@@ -21,7 +23,7 @@ public class ApplyParRunaRules {
     private final List<ParrunaRules> rules;
     private final List<ParrunaMetas> metas;
 
-    public ApplyParRunaRules() throws IOException {
+    public ApplyParRunaRules() {
         this.metas = loadMetas(metas_file);
         this.rules = loadRules(rules_file);
     }
@@ -31,14 +33,28 @@ public class ApplyParRunaRules {
         // FIXME: Figure out how to limit the application of rules only onto
         //  non-root and modified root text.
         // TODO: First apply the special rules
+
+        lemma_root_pronunciation = applyMijas(wf, lemma_root_pronunciation);
         lemma_root_pronunciation = applySpecialRules(wf, lemma_root_pronunciation);
 
         // TODO: Figure out how to apply ParRuna rules partially to the word
         //  Wordform changes can affect the root pronunciation as well
 
+
         // FIXME: This assumes root doesn't get changed
+        // FIXME: This assumes root doesn't change consonant length,
+        //      kase [kas:|e] -> kasē [kas|ē]
+        //      maks [mak|s] -> maki [mak:|i]
         // FIXME: This assumes no prefixes, cf. visātrākais
-        return lemma_root_pronunciation + applyRulesToEnding(wf.getEnding().getEnding());
+
+        String ending_pronunciation = applyRulesToEnding(wf.getEnding().getEnding());
+        // FIXME: This should take : and \ into account
+        //   tbf, \ only is in 3+ syllable words and the mija boundry should impact this
+        String lemma_wf_pronunciation = lemma_root_pronunciation + ending_pronunciation;
+        lemma_wf_pronunciation = applyPhoneticMijas(lemma_wf_pronunciation);
+
+        // TODO: After applyPhoneticMijas reevaluate
+        return lemma_wf_pronunciation;
     }
 
 
@@ -285,6 +301,106 @@ public class ApplyParRunaRules {
         return lexeme_root_pronunciation.toString();
     }
 
+
+    // TODO : iter over all possible Mija values to ensure that none are super weird that would break this code...
+    //   i mean there prob are such words :<
+    private String applyMijas(Wordform wf, String a) {
+        // a = lūqzn
+        // a = lasīw, las
+
+        String a1 = wf.lexeme.getStem(StemType.valueOf("STEM1"));
+
+        String ending = wf.getEnding().getEnding();
+        String a2 = wf.getToken().substring(0, wf.getToken().length()-ending.length());
+
+
+        int i = 0;
+        int minLength = Math.min(a1.length(), a2.length());
+
+        while (i < minLength && a1.charAt(i) == a2.charAt(i)) {
+            i++;
+        }
+
+        String ending1 = a1.substring(i);
+        String ending2 = a2.substring(i);
+
+        String ending1_phonetic = applyRulesToEnding(ending1);
+        if (a.endsWith(ending1_phonetic)) {
+            a = a.substring(0, a.length()-ending1_phonetic.length());
+            a += applyRulesToEnding(ending2);
+        }
+
+        // TODO: Apply also phonetic Mijas, that are ending independent
+        //   piem
+
+        StringBuilder aleph = new StringBuilder(a);
+        // 0) Consonant lengthening/delengthening
+        Matcher length_matcher = Pattern.compile(applyMetas("(<līdzskaņi>){0,3}(<īsie_patsk>)(c|č|k|ķ|p|s|š|t):")).matcher(a);
+        if (length_matcher.find()) {
+            aleph.setLength(aleph.length()-1);
+        }
+        a = aleph.toString();
+        return a;
+    }
+
+
+    private String applyPhoneticMijas(String a) {
+        StringBuilder aleph = new StringBuilder(a);
+
+        Matcher length_matcher = Pattern.compile(applyMetas("(?:\"|^)((?:<līdzskaņi>){0,3})(<īsie_patsk>)(c|č|k|ķ|p|s|š|t)((?:<īsie_patsk>)x?[ts]?)")).matcher(a);
+        if (length_matcher.find()) {
+            aleph = new StringBuilder(length_matcher.group(1) + length_matcher.group(2) + length_matcher.group(3) + ":" + length_matcher.group(4));
+        }
+
+        // 2) Partial vocalization - i^, u^
+        Matcher j_v_matcher = Pattern.compile(applyMetas("([jv])(?=(<līdzskaņi>)$)")).matcher(aleph);
+        if (j_v_matcher.find()) {
+            if (j_v_matcher.group(1).equals("j")) {
+                aleph = new StringBuilder(j_v_matcher.replaceAll("i^"));
+            } else if (j_v_matcher.group(1).equals("v")) {
+                aleph = new StringBuilder(j_v_matcher.replaceAll("u^"));
+            }
+        }
+
+        // 1) Voicing, devoicing - must be extra careful as the changes here cascade back
+        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>").replace("?", "").split("\\|"));
+        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>").split("\\|"));
+
+        Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<balsīgi_līdzsk>)+(<nebalsīgi_līdzsk>)$")).matcher(a);
+        Matcher voiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)$")).matcher(a);
+
+        if (unvoiced_matcher.find()) {
+            int start = unvoiced_matcher.start();
+            for (int i = start; i < a.length(); i++) {
+                String ch = String.valueOf(a.charAt(i));
+                int pos = voiced_c.indexOf(ch);
+                if (pos != -1 && !ch.equals("f")) {
+                    aleph.replace(i, i + 1, unvoiced_c.get(pos));
+                }
+            }
+        } else if (voiced_matcher.find()) {
+            // TODO: Nezinu, vai šādi gadījumi maz ir?
+        }
+
+        // 3) Assimilation - zs, žs, ss, šs, ds, džs, cs, ts, čs
+        Matcher ts_ds_matcher = Pattern.compile("([td])s$").matcher(aleph);
+        Matcher other_s_matcher = Pattern.compile("(dz|dž|c|č|z|ž|s|š)s$").matcher(aleph);
+        if (other_s_matcher.find()) {
+            if (other_s_matcher.group(1).matches("(dž|č)")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "čs");
+            } else if (other_s_matcher.group(1).matches("(dz|c)")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "cs");
+            } else if (other_s_matcher.group(1).matches("[žš]")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "š:");
+            } else if (other_s_matcher.group(1).matches("[zs]")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "s:");
+            }
+        } else if (ts_ds_matcher.find()) {
+            aleph.replace(aleph.length()-2, aleph.length(), "c");
+        }
+
+        return aleph.toString();
+    }
 
 
     private String applySpecialRules(Wordform wf, String pronunciation) {

@@ -45,19 +45,85 @@ public class ApplyParRunaRulesTest {
         assertEquals("slazd", a.generateRootPronunciation(lemma, root, pronunciation));
     }
 
-    @Test
-    public void generateAllWordforms() throws Exception {
-        Analyzer a = new Analyzer();
-        Morphotranscriber m = new Morphotranscriber();
 
+    @Test
+    public void rēgsTest() throws Exception {
         String lemma = "rēgs";
         int lemma_paradigm = 1;
         String pronunciation = "rĒ=ks";
 
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+    @Test
+    public void grādsTest() throws Exception {
+        String lemma = "grāds";
+        int lemma_paradigm = 1;
+        String pronunciation = "grā=c";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+    @Test
+    public void mežsTest() throws Exception {
+        String lemma = "mežs";
+        int lemma_paradigm = 1;
+        String pronunciation = "meš:";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+    @Test
+    public void vējšTest() throws Exception {
+        String lemma = "vējš";
+        int lemma_paradigm = 2;
+        String pronunciation = "vē=i^š";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+
+    @Test
+    public void lūznisTest() throws Exception {
+        String lemma = "lūznis";
+        int lemma_paradigm = 3;
+        String pronunciation = "lūqznixs";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+
+    @Test
+    public void smakaTest() throws Exception {
+        String lemma = "smaka";
+        int lemma_paradigm = 7;
+        String pronunciation = "smak:a";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+    @Test
+    public void lasītTest() throws Exception {
+        String lemma = "lasīt";
+        int lemma_paradigm = 17;
+        String pronunciation = "lasīt";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+
+    public void generateAllWordforms(String lemma, int lemma_paradigm, String pronunciation) throws Exception {
+        Analyzer a = new Analyzer();
+        Morphotranscriber m = new Morphotranscriber();
+
         ArrayList<Wordform> wfs = a.generateInflectionsFromParadigm(lemma, lemma_paradigm);
         Paradigm p = a.paradigms.get(0);
         List<Wordform> wfs_pronunciations = m.transcribe(wfs, lemma, pronunciation, p);
+        for (Wordform wf: wfs_pronunciations) {
+            System.out.println(wf);
+        }
     }
+
 
 
     @Test
