@@ -8,5 +8,5 @@ Includes functions for changing transcription format from LVMFA to IPA and LFA f
 ## Version information
 
 - First position indicates significant versions of the Morphotranscriber.
-- Seecond position details the corresponding Tēzaurs version (year and version within it), that the morhoservice uses.
+- Second position details the corresponding Tēzaurs version (year and version within it), that the morhoservice uses.
 - Third position details minor versions within.
