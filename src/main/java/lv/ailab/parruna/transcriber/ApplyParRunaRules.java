@@ -18,32 +18,46 @@ import java.util.stream.Collectors;
 public class ApplyParRunaRules {
     private static String rules_file = "/parruna/rules.csv";
     private static String metas_file = "/parruna/metas.csv";
+    private static String lvmfa_metas_file = "/parruna/lvmfa_metas.csv";
     private final List<ParrunaRules> rules;
     private final List<ParrunaMetas> metas;
+    private final List<ParrunaMetas> lvmfa_metas;
 
-    public ApplyParRunaRules() throws IOException {
+    public ApplyParRunaRules() {
+        this.lvmfa_metas = loadMetas(lvmfa_metas_file);
         this.metas = loadMetas(metas_file);
         this.rules = loadRules(rules_file);
     }
 
 
-    public String generateWordformPronunciation(Wordform wf, String lemma, String lemma_pronunciation) {
+    public String generateWordformPronunciation(Wordform wf, String lemma_root_pronunciation) {
+        // Lemma_root_pronunciation is in LVMFA
+
         // FIXME: Figure out how to limit the application of rules only onto
         //  non-root and modified root text.
         // TODO: First apply the special rules
-        String lemma_root_pronunciation = applySpecialRules(wf, lemma_pronunciation);
 
-        // FIXME: Figure out how to get lemma root here - lemma.getValue("Pamatformas celms") might work?
-        lemma_root_pronunciation = generateRootPronunciation(wf.getToken(), wf.lexeme.getStem(StemType.STEM1), lemma_pronunciation);
+        lemma_root_pronunciation = applyMijas(wf, lemma_root_pronunciation);
+        lemma_root_pronunciation = applySpecialRules(wf, lemma_root_pronunciation);
 
         // TODO: Figure out how to apply ParRuna rules partially to the word
         //  Wordform changes can affect the root pronunciation as well
+
+
         // FIXME: This assumes root doesn't get changed
-        String a = lemma_root_pronunciation + applyRules(wf.getEnding().getEnding());
+        // FIXME: This assumes root doesn't change consonant length,
+        //      kase [kas:|e] -> kasē [kas|ē]
+        //      maks [mak|s] -> maki [mak:|i]
+        // FIXME: This assumes no prefixes, cf. visātrākais
 
+        String ending_pronunciation = applyRulesToEnding(wf.getEnding().getEnding());
+        // FIXME: This should take : and \ into account
+        //   tbf, \ only is in 3+ syllable words and the mija boundry should impact this
+        String lemma_wf_pronunciation = lemma_root_pronunciation + ending_pronunciation;
+        lemma_wf_pronunciation = applyPhoneticMijas(lemma_wf_pronunciation);
 
-        // TODO: Second apply basic rules
-        return wf.getToken();
+        // TODO: After applyPhoneticMijas reevaluate
+        return lemma_wf_pronunciation;
     }
 
 
@@ -158,7 +172,6 @@ public class ApplyParRunaRules {
                 pos--;
             }
         }
-        System.out.println(sb);
         return sb.toString();
     }
 
@@ -178,13 +191,22 @@ public class ApplyParRunaRules {
                 matchEnd = matcher.end();
 
                 if (matchStart >= 0) {
-//                System.out.println(sb.substring(matchStart, matchEnd)+" -> "+meta.getMetaPattern());
                     sb.replace(matchStart, matchEnd, meta.getMetaPattern());
-//                break;
                 }
             }
         }
         return sb.toString();
+    }
+
+
+    private String applyMetas(String base, List<ParrunaMetas> metas) {
+        for (ParrunaMetas meta : metas) {
+            base = base.replace(
+                "<" + meta.getMetaName() + ">",
+                meta.getMetaPattern()
+            );
+        }
+        return base;
     }
 
 
@@ -203,12 +225,17 @@ public class ApplyParRunaRules {
     }
 
     public String generateRootPronunciation(String lemma, String lemma_root, String lemma_pronunciation) {
+        // Lemma - orthographic spelling of lemma
+        // Lemma_root - orthographic spelling of lemma root
+        // lemma_pronunciation - LVMFA spelling of lemma
+
         // List of changes that the ending may do to the root:
         // 1) Voicing, devoicing - must be extra careful as the changes here cascade back
         // 2) Partial vocalization - i^, u^
         // 3) Assimilation - zs, žs, ss, šs, ds, džs, cs, ts, čs
 
         StringBuilder lexeme_root_pronunciation;
+
          // Ja nav nekādas galotnes, tad lemmas izruna ir arī saknes izruna
         if (lemma.length() == lemma_root.length()) {
             return lemma_pronunciation;
@@ -250,12 +277,12 @@ public class ApplyParRunaRules {
         // FIXME: It kā risinājums ar _ pielikšanu metas.csv failā strādā, bet tas nav īsti glīti
         //   vajadzētu tā kā nodalīt atsevišķi ortogrāfiski pierakstītās skaņas un LVMLA formātā.
         // 1) Voicing, devoicing - must be extra careful as the changes here cascade back
-        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>").replace("?", "").split("\\|"));
-        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>").split("\\|"));
+        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>", lvmfa_metas).replace("?", "").split("\\|"));
+        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>", lvmfa_metas).split("\\|"));
 
         if (lemma.matches(applyMetas(".*(<nebalsīgi_līdzsk>)$"))) {
             if (lemma_root.matches(applyMetas(".*(<balsīgi_līdzsk>)$"))) {
-                Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)?$")).matcher(lexeme_root_pronunciation);
+                Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)?$", lvmfa_metas)).matcher(lexeme_root_pronunciation);
                 if (unvoiced_matcher.find()) {
                     int start = unvoiced_matcher.start();
                     for (int i = start; i < lexeme_root_pronunciation.length(); i++) {
@@ -266,12 +293,10 @@ public class ApplyParRunaRules {
                         }
                     }
                 }
-                System.out.println("Voicing mismatch - b,nb");
             }
         } else if (lemma.matches(applyMetas(".*(<balsīgi_līdzsk>)$"))) {
             if (lemma_root.matches(applyMetas(".*(<nebalsīgi_līdzsk>)$"))) {
                 // TODO: Nezinu, vai šādi gadījumi maz ir?
-                System.out.println("Voicing mismatch - nb,b");
             }
         }
 
@@ -288,14 +313,118 @@ public class ApplyParRunaRules {
                         lexeme_root_pronunciation.replace(start, lexeme_root_pronunciation.length(), "v");
                     }
                 }
-                System.out.println("Possible vocalization in lemma");
             }
         }
-
-        System.out.println(">>"+lexeme_root_pronunciation);
         return lexeme_root_pronunciation.toString();
     }
 
+
+    // TODO : iter over all possible Mija values to ensure that none are super weird that would break this code...
+    //   i mean there prob are such words :<
+    private String applyMijas(Wordform wf, String phonetic_root) {
+        //
+
+
+        // phonetic_root = lūqzn
+        // phonetic_root = lasīw, las
+
+        String a1 = wf.lexeme.getStem(StemType.valueOf("STEM1"));
+
+        String ending = wf.getEnding().getEnding();
+        String a2 = wf.getToken().substring(0, wf.getToken().length()-ending.length());
+
+
+        int i = 0;
+        int minLength = Math.min(a1.length(), a2.length());
+
+        while (i < minLength && a1.charAt(i) == a2.charAt(i)) {
+            i++;
+        }
+
+        String ending1 = a1.substring(i);
+        String ending2 = a2.substring(i);
+
+        String ending1_phonetic = applyRulesToEnding(ending1);
+        if (phonetic_root.endsWith(ending1_phonetic)) {
+            phonetic_root = phonetic_root.substring(0, phonetic_root.length()-ending1_phonetic.length());
+            phonetic_root += applyRulesToEnding(ending2);
+        }
+
+        // TODO: Apply also phonetic Mijas, that are ending independent
+        //   piem
+
+        StringBuilder aleph = new StringBuilder(phonetic_root);
+        // 0) Consonant lengthening/delengthening
+        Matcher length_matcher = Pattern.compile(applyMetas("(<līdzskaņi>){0,3}(<īsie_patsk>)(c|č|k|ķ|p|s|š|t):", lvmfa_metas)).matcher(phonetic_root);
+        if (length_matcher.find()) {
+            aleph.setLength(aleph.length()-1);
+        }
+        phonetic_root = aleph.toString();
+        return phonetic_root;
+    }
+
+
+    private String applyPhoneticMijas(String phonetic_wordform) {
+        // phonetic_wordform - LVMFA notation
+        //  concatinated lemma root pronunciation and rules-based phonetic transcription of ending
+        //  apply mijas that are positional and phonetic
+
+        StringBuilder aleph = new StringBuilder(phonetic_wordform);
+
+        Matcher length_matcher = Pattern.compile(applyMetas("(?:\"|^)((?:<līdzskaņi>){0,3})(<īsie_patsk>)(c|č|k|ķ|p|s|š|t)((?:<īsie_patsk>)x?[ts]?)", lvmfa_metas)).matcher(phonetic_wordform);
+        if (length_matcher.find()) {
+            aleph = new StringBuilder(length_matcher.group(1) + length_matcher.group(2) + length_matcher.group(3) + ":" + length_matcher.group(4));
+        }
+
+        // 2) Partial vocalization - i^, u^
+        Matcher j_v_matcher = Pattern.compile(applyMetas("([jv])(?=(<līdzskaņi>)$)", lvmfa_metas)).matcher(aleph);
+        if (j_v_matcher.find()) {
+            if (j_v_matcher.group(1).equals("j")) {
+                aleph = new StringBuilder(j_v_matcher.replaceAll("i^"));
+            } else if (j_v_matcher.group(1).equals("v")) {
+                aleph = new StringBuilder(j_v_matcher.replaceAll("u^"));
+            }
+        }
+
+        // 1) Voicing, devoicing - must be extra careful as the changes here cascade back
+        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>", lvmfa_metas).replace("?", "").split("\\|"));
+        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>", lvmfa_metas).split("\\|"));
+
+        Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<balsīgi_līdzsk>)+(<nebalsīgi_līdzsk>)$", lvmfa_metas)).matcher(phonetic_wordform);
+        Matcher voiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)$", lvmfa_metas)).matcher(phonetic_wordform);
+
+        if (unvoiced_matcher.find()) {
+            int start = unvoiced_matcher.start();
+            for (int i = start; i < phonetic_wordform.length(); i++) {
+                String ch = String.valueOf(phonetic_wordform.charAt(i));
+                int pos = voiced_c.indexOf(ch);
+                if (pos != -1 && !ch.equals("f")) {
+                    aleph.replace(i, i + 1, unvoiced_c.get(pos));
+                }
+            }
+        } else if (voiced_matcher.find()) {
+            // TODO: Nezinu, vai šādi gadījumi maz ir?
+        }
+
+        // 3) Assimilation - zs, žs, ss, šs, ds, džs, cs, ts, čs
+        Matcher ts_ds_matcher = Pattern.compile("([td])s$").matcher(aleph);
+        Matcher other_s_matcher = Pattern.compile("(dz|dž|c|č|z|ž|s|š)s$").matcher(aleph);
+        if (other_s_matcher.find()) {
+            if (other_s_matcher.group(1).matches("(dž|č)")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "čs");
+            } else if (other_s_matcher.group(1).matches("(dz|c)")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "cs");
+            } else if (other_s_matcher.group(1).matches("[žš]")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "š:");
+            } else if (other_s_matcher.group(1).matches("[zs]")) {
+                aleph.replace(other_s_matcher.start(), aleph.length(), "s:");
+            }
+        } else if (ts_ds_matcher.find()) {
+            aleph.replace(aleph.length()-2, aleph.length(), "c");
+        }
+
+        return aleph.toString();
+    }
 
 
     private String applySpecialRules(Wordform wf, String pronunciation) {
