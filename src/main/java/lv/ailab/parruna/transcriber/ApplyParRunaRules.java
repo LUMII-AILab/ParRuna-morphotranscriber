@@ -1,9 +1,7 @@
 package lv.ailab.parruna.transcriber;
 
-import lv.semti.morphology.analyzer.Mijas;
 import lv.semti.morphology.analyzer.Wordform;
 import lv.semti.morphology.attributes.AttributeNames;
-import lv.semti.morphology.lexicon.Ending;
 import lv.semti.morphology.lexicon.StemType;
 
 import java.io.IOException;
@@ -20,16 +18,21 @@ import java.util.stream.Collectors;
 public class ApplyParRunaRules {
     private static String rules_file = "/parruna/rules.csv";
     private static String metas_file = "/parruna/metas.csv";
+    private static String lvmfa_metas_file = "/parruna/lvmfa_metas.csv";
     private final List<ParrunaRules> rules;
     private final List<ParrunaMetas> metas;
+    private final List<ParrunaMetas> lvmfa_metas;
 
     public ApplyParRunaRules() {
+        this.lvmfa_metas = loadMetas(lvmfa_metas_file);
         this.metas = loadMetas(metas_file);
         this.rules = loadRules(rules_file);
     }
 
 
     public String generateWordformPronunciation(Wordform wf, String lemma_root_pronunciation) {
+        // Lemma_root_pronunciation is in LVMFA
+
         // FIXME: Figure out how to limit the application of rules only onto
         //  non-root and modified root text.
         // TODO: First apply the special rules
@@ -188,13 +191,22 @@ public class ApplyParRunaRules {
                 matchEnd = matcher.end();
 
                 if (matchStart >= 0) {
-//                System.out.println(sb.substring(matchStart, matchEnd)+" -> "+meta.getMetaPattern());
                     sb.replace(matchStart, matchEnd, meta.getMetaPattern());
-//                break;
                 }
             }
         }
         return sb.toString();
+    }
+
+
+    private String applyMetas(String base, List<ParrunaMetas> metas) {
+        for (ParrunaMetas meta : metas) {
+            base = base.replace(
+                "<" + meta.getMetaName() + ">",
+                meta.getMetaPattern()
+            );
+        }
+        return base;
     }
 
 
@@ -213,12 +225,17 @@ public class ApplyParRunaRules {
     }
 
     public String generateRootPronunciation(String lemma, String lemma_root, String lemma_pronunciation) {
+        // Lemma - orthographic spelling of lemma
+        // Lemma_root - orthographic spelling of lemma root
+        // lemma_pronunciation - LVMFA spelling of lemma
+
         // List of changes that the ending may do to the root:
         // 1) Voicing, devoicing - must be extra careful as the changes here cascade back
         // 2) Partial vocalization - i^, u^
         // 3) Assimilation - zs, žs, ss, šs, ds, džs, cs, ts, čs
 
         StringBuilder lexeme_root_pronunciation;
+
          // Ja nav nekādas galotnes, tad lemmas izruna ir arī saknes izruna
         if (lemma.length() == lemma_root.length()) {
             return lemma_pronunciation;
@@ -260,12 +277,12 @@ public class ApplyParRunaRules {
         // FIXME: It kā risinājums ar _ pielikšanu metas.csv failā strādā, bet tas nav īsti glīti
         //   vajadzētu tā kā nodalīt atsevišķi ortogrāfiski pierakstītās skaņas un LVMLA formātā.
         // 1) Voicing, devoicing - must be extra careful as the changes here cascade back
-        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>").replace("?", "").split("\\|"));
-        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>").split("\\|"));
+        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>", lvmfa_metas).replace("?", "").split("\\|"));
+        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>", lvmfa_metas).split("\\|"));
 
         if (lemma.matches(applyMetas(".*(<nebalsīgi_līdzsk>)$"))) {
             if (lemma_root.matches(applyMetas(".*(<balsīgi_līdzsk>)$"))) {
-                Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)?$")).matcher(lexeme_root_pronunciation);
+                Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)?$", lvmfa_metas)).matcher(lexeme_root_pronunciation);
                 if (unvoiced_matcher.find()) {
                     int start = unvoiced_matcher.start();
                     for (int i = start; i < lexeme_root_pronunciation.length(); i++) {
@@ -304,9 +321,12 @@ public class ApplyParRunaRules {
 
     // TODO : iter over all possible Mija values to ensure that none are super weird that would break this code...
     //   i mean there prob are such words :<
-    private String applyMijas(Wordform wf, String a) {
-        // a = lūqzn
-        // a = lasīw, las
+    private String applyMijas(Wordform wf, String phonetic_root) {
+        //
+
+
+        // phonetic_root = lūqzn
+        // phonetic_root = lasīw, las
 
         String a1 = wf.lexeme.getStem(StemType.valueOf("STEM1"));
 
@@ -325,35 +345,39 @@ public class ApplyParRunaRules {
         String ending2 = a2.substring(i);
 
         String ending1_phonetic = applyRulesToEnding(ending1);
-        if (a.endsWith(ending1_phonetic)) {
-            a = a.substring(0, a.length()-ending1_phonetic.length());
-            a += applyRulesToEnding(ending2);
+        if (phonetic_root.endsWith(ending1_phonetic)) {
+            phonetic_root = phonetic_root.substring(0, phonetic_root.length()-ending1_phonetic.length());
+            phonetic_root += applyRulesToEnding(ending2);
         }
 
         // TODO: Apply also phonetic Mijas, that are ending independent
         //   piem
 
-        StringBuilder aleph = new StringBuilder(a);
+        StringBuilder aleph = new StringBuilder(phonetic_root);
         // 0) Consonant lengthening/delengthening
-        Matcher length_matcher = Pattern.compile(applyMetas("(<līdzskaņi>){0,3}(<īsie_patsk>)(c|č|k|ķ|p|s|š|t):")).matcher(a);
+        Matcher length_matcher = Pattern.compile(applyMetas("(<līdzskaņi>){0,3}(<īsie_patsk>)(c|č|k|ķ|p|s|š|t):", lvmfa_metas)).matcher(phonetic_root);
         if (length_matcher.find()) {
             aleph.setLength(aleph.length()-1);
         }
-        a = aleph.toString();
-        return a;
+        phonetic_root = aleph.toString();
+        return phonetic_root;
     }
 
 
-    private String applyPhoneticMijas(String a) {
-        StringBuilder aleph = new StringBuilder(a);
+    private String applyPhoneticMijas(String phonetic_wordform) {
+        // phonetic_wordform - LVMFA notation
+        //  concatinated lemma root pronunciation and rules-based phonetic transcription of ending
+        //  apply mijas that are positional and phonetic
 
-        Matcher length_matcher = Pattern.compile(applyMetas("(?:\"|^)((?:<līdzskaņi>){0,3})(<īsie_patsk>)(c|č|k|ķ|p|s|š|t)((?:<īsie_patsk>)x?[ts]?)")).matcher(a);
+        StringBuilder aleph = new StringBuilder(phonetic_wordform);
+
+        Matcher length_matcher = Pattern.compile(applyMetas("(?:\"|^)((?:<līdzskaņi>){0,3})(<īsie_patsk>)(c|č|k|ķ|p|s|š|t)((?:<īsie_patsk>)x?[ts]?)", lvmfa_metas)).matcher(phonetic_wordform);
         if (length_matcher.find()) {
             aleph = new StringBuilder(length_matcher.group(1) + length_matcher.group(2) + length_matcher.group(3) + ":" + length_matcher.group(4));
         }
 
         // 2) Partial vocalization - i^, u^
-        Matcher j_v_matcher = Pattern.compile(applyMetas("([jv])(?=(<līdzskaņi>)$)")).matcher(aleph);
+        Matcher j_v_matcher = Pattern.compile(applyMetas("([jv])(?=(<līdzskaņi>)$)", lvmfa_metas)).matcher(aleph);
         if (j_v_matcher.find()) {
             if (j_v_matcher.group(1).equals("j")) {
                 aleph = new StringBuilder(j_v_matcher.replaceAll("i^"));
@@ -363,16 +387,16 @@ public class ApplyParRunaRules {
         }
 
         // 1) Voicing, devoicing - must be extra careful as the changes here cascade back
-        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>").replace("?", "").split("\\|"));
-        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>").split("\\|"));
+        List<String> voiced_c = List.of(applyMetas("<balsīgi_līdzsk>", lvmfa_metas).replace("?", "").split("\\|"));
+        List<String> unvoiced_c = List.of(applyMetas("<nebalsīgi_līdzsk>", lvmfa_metas).split("\\|"));
 
-        Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<balsīgi_līdzsk>)+(<nebalsīgi_līdzsk>)$")).matcher(a);
-        Matcher voiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)$")).matcher(a);
+        Matcher unvoiced_matcher = Pattern.compile(applyMetas("(<balsīgi_līdzsk>)+(<nebalsīgi_līdzsk>)$", lvmfa_metas)).matcher(phonetic_wordform);
+        Matcher voiced_matcher = Pattern.compile(applyMetas("(<nebalsīgi_līdzsk>)+(<balsīgi_līdzsk>)$", lvmfa_metas)).matcher(phonetic_wordform);
 
         if (unvoiced_matcher.find()) {
             int start = unvoiced_matcher.start();
-            for (int i = start; i < a.length(); i++) {
-                String ch = String.valueOf(a.charAt(i));
+            for (int i = start; i < phonetic_wordform.length(); i++) {
+                String ch = String.valueOf(phonetic_wordform.charAt(i));
                 int pos = voiced_c.indexOf(ch);
                 if (pos != -1 && !ch.equals("f")) {
                     aleph.replace(i, i + 1, unvoiced_c.get(pos));

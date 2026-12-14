@@ -40,6 +40,7 @@ public class Morphotranscriber {
         // Actually no the initialization should just set up the object and then call a a
         // different function defined in this file that does the call and return logic
 
+        // If there is no pronunciation given, generate using rules-based method from rules.csv
         if (lemma_pronunciation == null) {
             lemma_pronunciation = rules.applyRules(lemma);
         }

@@ -55,6 +55,17 @@ public class ApplyParRunaRulesTest {
         generateAllWordforms(lemma, lemma_paradigm, pronunciation);
     }
 
+
+    @Test
+    public void roksTest() throws Exception {
+        String lemma = "roks";
+        int lemma_paradigm = 1;
+        String pronunciation = "roks";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+
     @Test
     public void grādsTest() throws Exception {
         String lemma = "grāds";
