@@ -345,8 +345,11 @@ public class ApplyParRunaRules {
         String ending2 = a2.substring(i);
 
         String ending1_phonetic = applyRulesToEnding(ending1);
-        if (phonetic_root.endsWith(ending1_phonetic)) {
-            phonetic_root = phonetic_root.substring(0, phonetic_root.length()-ending1_phonetic.length());
+        if (phonetic_root.replaceAll("[=q]", "").endsWith(ending1_phonetic)) {
+            List<String> root_phonemes = tokenizeLVMFA(phonetic_root);
+            List<String> ending_phonemes = tokenizeLVMFA(ending1_phonetic);
+            phonetic_root = root_phonemes.stream().limit(root_phonemes.size()-ending_phonemes.size()).collect(Collectors.joining());
+//            phonetic_root = phonetic_root.substring(0, phonetic_root.length()-ending1_phonetic.length());
             phonetic_root += applyRulesToEnding(ending2);
         }
 
@@ -361,6 +364,20 @@ public class ApplyParRunaRules {
         }
         phonetic_root = aleph.toString();
         return phonetic_root;
+    }
+
+
+    /**
+     * Tokenize LVMFA notation by phoneme
+     */
+    private List<String> tokenizeLVMFA(String lvmfa) {
+        List<String> phonemes = new ArrayList<String>();
+        Pattern p = Pattern.compile("(?:._.|.)[q=x:\\\\^]*");
+        Matcher m = p.matcher(lvmfa);
+        while (m.find()) {
+            phonemes.add(m.group());
+        }
+        return phonemes;
     }
 
 
