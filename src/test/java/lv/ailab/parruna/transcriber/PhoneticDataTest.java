@@ -105,6 +105,10 @@ public class PhoneticDataTest {
 
             try {
                 // TODO: save and reuse generated wordforms, this is suboptimal
+
+                // TODO: Fix the try/catch block wrapping all paradigms
+                //  if one fails to match ending and morphology throws an error, the other potential paradigms aren't checked
+
                 // Generate all paradigms of lemma
                 Analyzer a = new Analyzer();
                 List<Paradigm> ps = a.suitableParadigms(lemma);
