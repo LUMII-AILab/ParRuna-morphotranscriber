@@ -123,6 +123,29 @@ public class ApplyParRunaRulesTest {
     }
 
 
+    @Test
+    public void celtTest() throws Exception {
+        String lemma = "celt";
+        int lemma_paradigm = 15;
+        String pronunciation = "celqt";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+
+    @Test
+    public void lemtTest() throws Exception {
+        // FIXME: Man ir aizdomas, ka tiks saglabāta intonācija no saknes, pat ja tiek pievienots sekojošs patskanis
+        //  lemjat -> lemjat / lem=jat (?) Man šķiet ka pirmais ir pareizāk. Jānoskaidro
+        String lemma = "lemt";
+        int lemma_paradigm = 15;
+        String pronunciation = "lem=t";
+
+        generateAllWordforms(lemma, lemma_paradigm, pronunciation);
+    }
+
+
+
     public void generateAllWordforms(String lemma, int lemma_paradigm, String pronunciation) throws Exception {
         Analyzer a = new Analyzer();
         Morphotranscriber m = new Morphotranscriber();
