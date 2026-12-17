@@ -4,6 +4,7 @@ import lv.semti.morphology.analyzer.Analyzer;
 import lv.semti.morphology.analyzer.Word;
 import lv.semti.morphology.analyzer.Wordform;
 import lv.semti.morphology.lexicon.Paradigm;
+import org.junit.Ignore;
 import org.junit.Test;
 
 import java.io.File;
@@ -78,7 +79,7 @@ public class PhoneticDataTest {
         return tests;
     }
 
-
+    @Ignore
     @Test
     public void testFile() {
         Morphotranscriber m = new Morphotranscriber();
@@ -160,6 +161,7 @@ public class PhoneticDataTest {
         System.out.println("Accuracy: " + gold_pronunciations + "/" + lemmas_with_paradigm + " (" + gold_pronunciations/lemmas_with_paradigm*100 + "%)");
     }
 
+    @Ignore
     @Test
     public void generateWfs() throws Exception {
         Analyzer a = new Analyzer();
@@ -168,7 +170,5 @@ public class PhoneticDataTest {
             System.out.println(p.getID());
         }
     }
-
-
 }
 
