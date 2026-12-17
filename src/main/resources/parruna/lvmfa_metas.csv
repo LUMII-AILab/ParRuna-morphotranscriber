@@ -2,7 +2,7 @@ key,new_key,value
 a,vokāļi,i_e|a_i|e_i|a_u|o_u|o_i|u_i|u_o|e_u|i_u|ax|ex|ix|ux|ox|Ex|a|ā|i|ī|u|ū|e|ē|o|ō
 d,līdzskaņi,b|c|č|d|d_z|d_ž|f|g|ģ|h|j|k|ķ|l|ļ|m|n|ņ|p|r|s|š|t|v|z|ž
 b,balsīgi_līdzsk,d_z|d_ž|g|ģ|d|b|z|ž
-c,nebalsīgi_līdzsk,k|ķ|t|c|č|p|s|š|f
+c,nebalsīgi_līdzsk,c|č|k|ķ|t|p|s|š|f
 l,īsie_patsk,ax|ex|ix|ux|ox|Ex|e|a|i|u|o|E
 j,vokāļi_e_plati,a_u|a_i|u_o|ax|ux|ox|Ex|a|ā|u|ū|o|ō|E|Ē
 e,vokāļi_līdzsk_e_šauri,i_e|e_i|d_ž|d_z|šķ|e|ē|i|ī|č|f|ģ|h|j|ķ|ļ|ņ|š|ž

@@ -165,7 +165,7 @@ public class PhoneticDataTest {
     @Test
     public void generateWfs() throws Exception {
         Analyzer a = new Analyzer();
-        List<Paradigm> ps = a.suitableParadigms("celt");
+        List<Paradigm> ps = a.suitableParadigms("rēgs");
         for (Paradigm p: ps) {
             System.out.println(p.getID());
         }
