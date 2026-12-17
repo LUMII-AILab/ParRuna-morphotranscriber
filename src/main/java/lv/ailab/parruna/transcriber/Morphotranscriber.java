@@ -33,6 +33,7 @@ public class Morphotranscriber {
             return null;
         if (paradigm.name.endsWith("-ltg"))
             return null; // Latgalian not supported as of now.
+
         // TODO: Iterate over wordform and get each wordforms pronunciation
         //  understand how best to structure the functions in the java project
         //  probably a separate the rules based pronunciation generation in a separate function

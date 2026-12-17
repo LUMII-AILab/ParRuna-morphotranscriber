@@ -114,10 +114,10 @@ public class ApplyParRunaRulesTest {
     }
 
     @Test
-    public void lasītTest() throws Exception {
-        String lemma = "lasīt";
+    public void cerētTest() throws Exception {
+        String lemma = "cerēt";
         int lemma_paradigm = 17;
-        String pronunciation = "lasīt";
+        String pronunciation = "cerē=t";
 
         generateAllWordforms(lemma, lemma_paradigm, pronunciation);
     }
@@ -127,8 +127,10 @@ public class ApplyParRunaRulesTest {
         Analyzer a = new Analyzer();
         Morphotranscriber m = new Morphotranscriber();
 
+        List<Paradigm> ps = a.suitableParadigms(lemma);
         ArrayList<Wordform> wfs = a.generateInflectionsFromParadigm(lemma, lemma_paradigm);
-        Paradigm p = a.paradigms.get(0);
+        Paradigm p = a.paradigms.getFirst();
+
         List<Wordform> wfs_pronunciations = m.transcribe(wfs, lemma, pronunciation, p);
         for (Wordform wf: wfs_pronunciations) {
             System.out.println(wf);
